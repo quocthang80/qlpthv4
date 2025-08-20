@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Thiết Bị Dạy Học - Firebase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-content::-webkit-scrollbar { width: 8px; }
+        .modal-content::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .modal-content::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+        .modal-content::-webkit-scrollbar-thumb:hover { background: #555; }
+        #mainApp, #loadingIndicator { display: none; }
+        .spinner { border-top-color: #3498db; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" class="fixed inset-0 bg-white bg-opacity-75 flex items-center justify-center z-50">
+        <div class="spinner border-4 border-gray-200 rounded-full w-12 h-12"></div>
+    </div>
+
+    <!-- Auth UI -->
+    <div id="authContainer" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-white p-8 rounded-xl shadow-lg">
+             <div class="text-center mb-8">
+                 <div class="bg-blue-500 inline-block p-3 rounded-xl mb-4">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 7.172V5L8 4z"></path></svg>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-900">Đăng Nhập Hệ Thống</h1>
+                <p class="text-gray-600 mt-2">Sử dụng tài khoản được cấp để quản lý</p>
+            </div>
+            <form id="loginForm" class="space-y-6">
+                 <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700">Tài khoản Email</label>
+                    <input type="email" id="email" required class="mt-1 w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Mật khẩu</label>
+                    <input type="password" id="password" required class="mt-1 w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p id="authError" class="text-red-500 text-sm text-center h-4"></p>
+                <div>
+                    <button type="submit" id="loginButton" class="w-full bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center justify-center">
+                        <span>Đăng Nhập</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="mainApp">
+        <!-- Header -->
+        <header class="bg-white shadow-lg border-b-4 border-blue-500">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center py-6">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-blue-500 p-3 rounded-xl">
+                            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 7.172V5L8 4z"></path></svg>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-gray-900">Quản Lý Thiết Bị Dạy Học</h1>
+                            <p class="text-sm text-gray-600">Lý - Hóa - Sinh - Công Nghệ</p>
+                        </div>
+                    </div>
+                     <div class="flex items-center space-x-4">
+                        <div id="userInfo" class="text-right"></div>
+                        <button onclick="handleLogout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                            <span>Đăng Xuất</span>
+                        </button>
+                    </div>
+                </div>
+                 <div class="flex items-center space-x-4 pb-4">
+                     <button onclick="window.showModal('equipmentModal', true)" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        <span>Thêm Thiết Bị</span>
+                    </button>
+                    <button onclick="window.showModal('categoryModal')" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        <span>Danh Mục</span>
+                    </button>
+                    <button onclick="window.showModal('chemicalModal')" class="bg-teal-500 hover:bg-teal-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 7.172V5L8 4z"></path></svg>
+                        <span>Hóa Chất</span>
+                    </button>
+                    <button onclick="window.showModal('borrowModal')" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 112 0v1m-2 0h4m-4 0a2 2 0 00-2 2v10a2 2 0 002 2h4a2 2 0 002-2V9a2 2 0 00-2-2m-4 0V6a2 2 0 012-2h4a2 2 0 012 2v3"></path></svg>
+                        <span>Mượn Trả</span>
+                    </button>
+                    <button onclick="window.showModal('importModal')" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"></path></svg>
+                        <span>Nhập File</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500"><div class="flex items-center justify-between"><div><p class="text-sm font-medium text-gray-600">Tổng Thiết Bị</p><p class="text-3xl font-bold text-gray-900" id="totalDevices">0</p></div><div class="bg-blue-100 p-3 rounded-full"><svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg></div></div></div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-green-500"><div class="flex items-center justify-between"><div><p class="text-sm font-medium text-gray-600">Hoạt Động Tốt</p><p class="text-3xl font-bold text-gray-900" id="workingDevices">0</p></div><div class="bg-green-100 p-3 rounded-full"><svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div></div></div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-yellow-500"><div class="flex items-center justify-between"><div><p class="text-sm font-medium text-gray-600">Cần Bảo Trì</p><p class="text-3xl font-bold text-gray-900" id="maintenanceDevices">0</p></div><div class="bg-yellow-100 p-3 rounded-full"><svg class="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path></svg></div></div></div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-red-500"><div class="flex items-center justify-between"><div><p class="text-sm font-medium text-gray-600">Hỏng Hóc</p><p class="text-3xl font-bold text-gray-900" id="brokenDevices">0</p></div><div class="bg-red-100 p-3 rounded-full"><svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div></div></div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-indigo-500"><div class="flex items-center justify-between"><div><p class="text-sm font-medium text-gray-600">Đang Mượn</p><p class="text-3xl font-bold text-gray-900" id="borrowedDevices">0</p></div><div class="bg-indigo-100 p-3 rounded-full"><svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 112 0v1m-2 0h4m-4 0a2 2 0 00-2 2v10a2 2 0 002 2h4a2 2 0 002-2V9a2 2 0 00-2-2m-4 0V6a2 2 0 012-2h4a2 2 0 012 2v3"></path></svg></div></div></div>
+            </div>
+
+            <!-- Filters and Search -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+                    <div class="flex flex-col md:flex-row gap-4 flex-1">
+                        <div class="relative"><input type="text" id="searchInput" placeholder="Tìm kiếm thiết bị..." class="pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full md:w-80"><svg class="absolute left-3 top-3.5 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg></div>
+                        <select id="subjectFilter" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"><option value="">Tất cả danh mục</option></select>
+                        <select id="statusFilter" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"><option value="">Tất cả trạng thái</option><option value="Hoạt động tốt">Hoạt động tốt</option><option value="Cần bảo trì">Cần bảo trì</option><option value="Hỏng hóc">Hỏng hóc</option></select>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="window.exportData()" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg><span>Xuất Excel</span></button>
+                        <button onclick="window.exportMaintenanceData()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center space-x-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path></svg><span>Xuất DS Hỏng/Bảo trì</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Equipment Table -->
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200"><h2 class="text-xl font-semibold text-gray-900">Danh Sách Thiết Bị</h2></div>
+                <div class="overflow-x-auto"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thiết Bị</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Danh Mục</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Số Lượng</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Trạng Thái</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vị Trí</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tình Trạng Mượn</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao Tác</th></tr></thead><tbody id="equipmentTableBody" class="bg-white divide-y divide-gray-200"></tbody></table></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- All Modals -->
+    <div id="equipmentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 id="modalTitle" class="text-xl font-semibold text-gray-900">Thêm Thiết Bị Mới</h3></div><form id="equipmentForm" class="p-6 space-y-6"><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label class="block text-sm font-medium text-gray-700 mb-2">Tên Thiết Bị *</label><input type="text" id="deviceName" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Danh Mục *</label><select id="deviceSubject" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"><option value="">Chọn danh mục</option></select></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Số Lượng *</label><input type="number" id="deviceQuantity" required min="1" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Trạng Thái *</label><select id="deviceStatus" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"><option value="">Chọn trạng thái</option><option value="Hoạt động tốt">Hoạt động tốt</option><option value="Cần bảo trì">Cần bảo trì</option><option value="Hỏng hóc">Hỏng hóc</option></select></div><div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 mb-2">Vị Trí *</label><input type="text" id="deviceLocation" required placeholder="VD: Phòng thí nghiệm 1" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></div><div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 mb-2">Ghi Chú</label><textarea id="deviceNotes" rows="3" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></textarea></div></div><div class="flex justify-end pt-6 space-x-4"><button type="button" onclick="window.closeModal('equipmentModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Hủy</button><button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Lưu</button></div></form></div></div>
+    <div id="categoryModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-lg w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 class="text-xl font-semibold text-gray-900">Quản Lý Danh Mục</h3></div><div class="p-6"><form id="categoryForm" class="flex items-center gap-4 mb-6"><input type="text" id="categoryName" placeholder="Tên danh mục mới..." required class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"><button type="submit" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Thêm</button></form><div id="categoryList" class="space-y-3 max-h-80 overflow-y-auto modal-content pr-2"></div></div><div class="flex justify-end p-6 bg-gray-50 rounded-b-xl"><button type="button" onclick="window.closeModal('categoryModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Đóng</button></div></div></div>
+    <div id="chemicalModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-5xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center"><h3 class="text-xl font-semibold text-gray-900">Quản Lý Hóa Chất</h3><div class="flex items-center space-x-2"><button onclick="window.showModal('consumptionHistoryModal')" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">Lịch Sử Tiêu Hao</button><button onclick="window.exportChemicalsAndConsumption()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">Xuất File Hóa Chất/Tiêu Hao</button><button onclick="window.showModal('addChemicalModal', true)" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">Thêm Hóa Chất</button></div></div><div class="p-6"><div class="relative mb-6"><input type="text" id="chemicalSearchInput" placeholder="Tìm kiếm hóa chất..." class="pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 w-full"><svg class="absolute left-3 top-3.5 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg></div><div class="max-h-[60vh] overflow-y-auto modal-content pr-2"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên Hóa Chất</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Công Thức</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Số Lượng Tồn</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Đơn Vị</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vị Trí</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao Tác</th></tr></thead><tbody id="chemicalTableBody" class="bg-white divide-y divide-gray-200"></tbody></table></div></div><div class="flex justify-end p-6 bg-gray-50 rounded-b-xl"><button type="button" onclick="window.closeModal('chemicalModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Đóng</button></div></div></div>
+    <div id="addChemicalModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 id="chemicalModalTitle" class="text-xl font-semibold text-gray-900">Thêm Hóa Chất Mới</h3></div><form id="chemicalForm" class="p-6 space-y-6"><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label class="block text-sm font-medium text-gray-700 mb-2">Tên Hóa Chất *</label><input type="text" id="chemicalName" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Công Thức Hóa Học</label><input type="text" id="chemicalFormula" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Số Lượng *</label><input type="number" id="chemicalQuantity" required min="0" step="any" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Đơn Vị *</label><input type="text" id="chemicalUnit" required placeholder="VD: ml, g, chai" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></div><div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 mb-2">Vị Trí *</label><input type="text" id="chemicalLocation" required placeholder="VD: Tủ hóa chất 1" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></div></div><div class="flex justify-end pt-6 space-x-4"><button type="button" onclick="window.closeModal('addChemicalModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Hủy</button><button type="submit" class="bg-teal-500 hover:bg-teal-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Lưu</button></div></form></div></div>
+    <div id="borrowModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-6xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center"><h3 class="text-xl font-semibold text-gray-900">Quản Lý Mượn Trả</h3><button onclick="window.showModal('addBorrowModal')" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">Tạo Phiếu Mượn</button></div><div class="p-6"><div class="flex flex-col md:flex-row gap-4 items-center justify-between mb-6"><div class="relative flex-1"><input type="text" id="borrowSearchInput" placeholder="Tìm kiếm theo người mượn, thiết bị..." class="pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 w-full"><svg class="absolute left-3 top-3.5 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg></div><select id="borrowTypeFilter" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"><option value="">Tất cả loại</option><option value="Thiết bị">Thiết bị</option><option value="Hóa chất">Hóa chất</option></select><select id="borrowStatusFilter" class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"><option value="">Tất cả trạng thái</option><option value="Đang mượn">Đang mượn</option><option value="Đã trả">Đã trả</option></select></div><div class="max-h-[60vh] overflow-y-auto modal-content pr-2"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Người Mượn</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên Vật Dụng</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Loại</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ngày Mượn</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ngày Trả</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Trạng Thái</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao Tác</th></tr></thead><tbody id="borrowTableBody" class="bg-white divide-y divide-gray-200"></tbody></table></div></div><div class="flex justify-end p-6 bg-gray-50 rounded-b-xl"><button type="button" onclick="window.closeModal('borrowModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Đóng</button></div></div></div>
+    <div id="addBorrowModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 class="text-xl font-semibold text-gray-900">Tạo Phiếu Mượn Mới</h3></div><form id="borrowForm" class="p-6 space-y-6"><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label class="block text-sm font-medium text-gray-700 mb-2">Người Mượn *</label><input type="text" id="borrowerName" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Loại *</label><select id="borrowItemType" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"><option value="Thiết bị">Thiết bị</option><option value="Hóa chất">Hóa chất</option></select></div><div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 mb-2">Tên Vật Dụng *</label><select id="borrowItemId" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"></select></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Ngày Mượn *</label><input type="date" id="borrowDate" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Ngày Dự Kiến Trả *</label><input type="date" id="returnDate" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"></div></div><div class="flex justify-end pt-6 space-x-4"><button type="button" onclick="window.closeModal('addBorrowModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Hủy</button><button type="submit" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Lưu</button></div></form></div></div>
+    <div id="importModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 class="text-xl font-semibold text-gray-900">Nhập Dữ Liệu từ File Excel</h3></div><div class="p-6"><div class="mb-4"><p class="font-medium text-gray-700">Chọn loại dữ liệu để nhập:</p><div class="flex items-center space-x-4 mt-2"><label class="flex items-center"><input type="radio" name="importType" value="equipment" checked class="form-radio h-4 w-4 text-orange-600"> <span class="ml-2 text-gray-700">Thiết bị</span></label><label class="flex items-center"><input type="radio" name="importType" value="chemicals" class="form-radio h-4 w-4 text-orange-600"> <span class="ml-2 text-gray-700">Hóa chất</span></label></div></div><div class="mb-4"><label class="block text-sm font-medium text-gray-700 mb-2">Chọn file .xlsx</label><input type="file" id="importFile" accept=".xlsx" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100"></div><div id="importInstructions" class="mt-2 text-sm text-gray-600 bg-gray-100 p-3 rounded-lg"></div><button onclick="downloadTemplate()" class="mt-2 text-sm text-blue-600 hover:underline">Tải File Mẫu</button></div><div class="flex justify-end p-6 bg-gray-50 rounded-b-xl space-x-4"><button type="button" onclick="window.closeModal('importModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Hủy</button><button onclick="handleImport()" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Nhập Dữ Liệu</button></div></div></div>
+    
+    <!-- Chemical Consumption Modal -->
+    <div id="consumptionModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-lg w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 class="text-xl font-semibold text-gray-900">Ghi Nhận Tiêu Hao Hóa Chất</h3></div><form id="consumptionForm" class="p-6 space-y-4"><input type="hidden" id="consumptionChemicalId"><div class="bg-blue-50 p-3 rounded-lg"><p class="text-sm text-gray-600">Hóa chất:</p><p id="consumptionChemicalName" class="font-bold text-lg text-blue-800"></p></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Số Lượng Tiêu Hao *</label><input type="number" id="consumptionQuantity" required min="0.01" step="any" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Ngày Sử Dụng *</label><input type="date" id="consumptionDate" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Người Sử Dụng</label><input type="text" id="consumptionUser" placeholder="VD: Cô An" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500"></div><div><label class="block text-sm font-medium text-gray-700 mb-2">Ghi Chú (Mục đích sử dụng)</label><textarea id="consumptionNotes" rows="2" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500"></textarea></div><div class="flex justify-end pt-4 space-x-4"><button type="button" onclick="window.closeModal('consumptionModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Hủy</button><button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white px-6 py-3 rounded-lg font-medium transition-colors">Lưu</button></div></form></div></div>
+
+    <!-- Consumption History Modal -->
+    <div id="consumptionHistoryModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl shadow-xl max-w-4xl w-full mx-4"><div class="px-6 py-4 border-b border-gray-200"><h3 class="text-xl font-semibold text-gray-900">Lịch Sử Tiêu Hao Hóa Chất</h3></div><div class="p-6"><div class="max-h-[60vh] overflow-y-auto modal-content pr-2"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ngày</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên Hóa Chất</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Số Lượng</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Người Dùng</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ghi Chú</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao Tác</th></tr></thead><tbody id="consumptionHistoryTableBody" class="bg-white divide-y divide-gray-200"></tbody></table></div></div><div class="flex justify-end p-6 bg-gray-50 rounded-b-xl"><button type="button" onclick="window.closeModal('consumptionHistoryModal')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition-colors">Đóng</button></div></div></div>
+
+    <!-- Notification Modal -->
+    <div id="notificationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-[60]"><div class="bg-white rounded-xl shadow-xl max-w-sm w-full mx-4"><div class="p-6 text-center"><p id="notificationMessage" class="text-gray-800 whitespace-pre-wrap"></p><button onclick="window.closeModal('notificationModal')" class="mt-6 bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg font-medium transition-colors">OK</button></div></div></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-[60]"><div class="bg-white rounded-xl shadow-xl max-w-sm w-full mx-4"><div class="p-6"><p id="confirmationMessage" class="text-gray-800 text-center"></p><div class="mt-6 flex justify-center space-x-4"><button id="confirmCancelBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-2 rounded-lg font-medium transition-colors">Hủy</button><button id="confirmOkBtn" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg font-medium transition-colors">Xác Nhận</button></div></div></div></div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+        import { 
+            getAuth, 
+            onAuthStateChanged, 
+            signInWithEmailAndPassword, 
+            signOut 
+        } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            addDoc, 
+            getDocs, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot,
+            setDoc,
+            arrayUnion,
+            arrayRemove,
+            increment
+        } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+        // ===================================================================================
+        // TODO: Add your Firebase project configuration object here
+        // THAY THẾ CẤU HÌNH FIREBASE CỦA BẠN VÀO ĐÂY
+        // ===================================================================================
+        const firebaseConfig = {
+    	apiKey: "AIzaSyB5POwfwqqZs0PLtIVoOVy8z_Wpo5NHtYs",
+    	authDomain: "quanlytbv4.firebaseapp.com",
+    	projectId: "quanlytbv4",
+    	storageBucket: "quanlytbv4.firebasestorage.app",
+    	messagingSenderId: "798342777624",
+    	appId: "1:798342777624:web:7ac56ab0a2ee5a67512c6d"
+  	};
+        // ===================================================================================
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- GLOBAL STATE ---
+        let equipmentData = [];
+        let categories = [];
+        let chemicalsData = [];
+        let borrowData = [];
+        let chemicalConsumptionData = [];
+        let currentEditId = null;
+        let currentChemicalEditId = null;
+        
+        let unsubscribeEquipment;
+        let unsubscribeCategories;
+        let unsubscribeChemicals;
+        let unsubscribeBorrow;
+        let unsubscribeConsumption;
+
+        // --- UI ELEMENTS ---
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const authContainer = document.getElementById('authContainer');
+        const mainApp = document.getElementById('mainApp');
+        const loginForm = document.getElementById('loginForm');
+        const loginButton = document.getElementById('loginButton');
+        const authError = document.getElementById('authError');
+        const userInfo = document.getElementById('userInfo');
+
+        // --- AUTHENTICATION ---
+        onAuthStateChanged(auth, user => {
+            if (user) {
+                authContainer.style.display = 'none';
+                mainApp.style.display = 'block';
+                userInfo.innerHTML = `<p class="font-medium text-gray-800">${user.email}</p><p class="text-xs text-gray-500">Quản trị viên kho</p>`;
+                initializeDataListeners();
+            } else {
+                mainApp.style.display = 'none';
+                authContainer.style.display = 'flex';
+                if (unsubscribeEquipment) unsubscribeEquipment();
+                if (unsubscribeCategories) unsubscribeCategories();
+                if (unsubscribeChemicals) unsubscribeChemicals();
+                if (unsubscribeBorrow) unsubscribeBorrow();
+                if (unsubscribeConsumption) unsubscribeConsumption();
+            }
+        });
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            loginButton.disabled = true;
+            loginButton.innerHTML = `<div class="spinner border-2 border-white rounded-full w-5 h-5"></div>`;
+            authError.textContent = '';
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                authError.textContent = 'Email hoặc mật khẩu không chính xác.';
+            } finally {
+                loginButton.disabled = false;
+                loginButton.innerHTML = `<span>Đăng Nhập</span>`;
+            }
+        });
+
+        window.handleLogout = async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Logout Error:", error);
+                window.showNotification('Đã có lỗi xảy ra khi đăng xuất.');
+            }
+        };
+
+        // --- DATA LISTENERS (REAL-TIME) ---
+        function initializeDataListeners() {
+            loadingIndicator.style.display = 'flex';
+
+            const equipmentCol = collection(db, "equipment");
+            unsubscribeEquipment = onSnapshot(equipmentCol, (snapshot) => {
+                equipmentData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderTable();
+                updateStats();
+                loadingIndicator.style.display = 'none';
+            }, (error) => {
+                console.error("Equipment listener error: ", error);
+                loadingIndicator.style.display = 'none';
+            });
+
+            const categoriesDoc = doc(db, "appData", "categories");
+            unsubscribeCategories = onSnapshot(categoriesDoc, (doc) => {
+                categories = doc.exists() ? doc.data().list : ['Lý', 'Hóa', 'Sinh', 'Công Nghệ'];
+                renderCategories();
+            }, (error) => console.error("Categories listener error: ", error));
+            
+            const chemicalsCol = collection(db, "chemicals");
+            unsubscribeChemicals = onSnapshot(chemicalsCol, (snapshot) => {
+                chemicalsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderChemicalTable();
+            }, (error) => console.error("Chemicals listener error: ", error));
+
+            const borrowCol = collection(db, "borrowing");
+            unsubscribeBorrow = onSnapshot(borrowCol, (snapshot) => {
+                borrowData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderBorrowTable();
+                renderTable(); 
+                updateStats();
+            }, (error) => console.error("Borrowing listener error: ", error));
+
+            const consumptionCol = collection(db, "chemical_consumption");
+            unsubscribeConsumption = onSnapshot(consumptionCol, (snapshot) => {
+                chemicalConsumptionData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            }, (error) => console.error("Consumption listener error: ", error));
+        }
+
+        // --- UTILITY & MODAL FUNCTIONS ---
+        window.showNotification = (message) => {
+            document.getElementById('notificationMessage').textContent = message;
+            window.showModal('notificationModal');
+        };
+
+        window.showConfirmation = (message, onConfirm) => {
+            const modal = document.getElementById('confirmationModal');
+            document.getElementById('confirmationMessage').textContent = message;
+            
+            const confirmBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+
+            const newConfirmBtn = confirmBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+            const newCancelBtn = cancelBtn.cloneNode(true);
+            cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+            newConfirmBtn.addEventListener('click', () => {
+                onConfirm();
+                window.closeModal('confirmationModal');
+            });
+            
+            newCancelBtn.addEventListener('click', () => {
+                window.closeModal('confirmationModal');
+            });
+
+            window.showModal('confirmationModal');
+        };
+
+        window.showModal = (modalId, isNew = false, id = null) => {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex', 'fade-in');
+
+            if (modalId === 'equipmentModal') {
+                currentEditId = isNew ? null : id;
+                document.getElementById('modalTitle').textContent = isNew ? 'Thêm Thiết Bị Mới' : 'Chỉnh Sửa Thiết Bị';
+                if (!isNew && id !== null) {
+                    const item = equipmentData.find(d => d.id === id);
+                    if(item) {
+                        document.getElementById('deviceName').value = item.name;
+                        document.getElementById('deviceSubject').value = item.subject;
+                        document.getElementById('deviceQuantity').value = item.quantity;
+                        document.getElementById('deviceStatus').value = item.status;
+                        document.getElementById('deviceLocation').value = item.location;
+                        document.getElementById('deviceNotes').value = item.notes;
+                    }
+                } else {
+                    document.getElementById('equipmentForm').reset();
+                }
+            }
+             if (modalId === 'addChemicalModal') {
+                currentChemicalEditId = isNew ? null : id;
+                document.getElementById('chemicalModalTitle').textContent = isNew ? 'Thêm Hóa Chất Mới' : 'Chỉnh Sửa Hóa Chất';
+                if (!isNew && id !== null) {
+                    const item = chemicalsData.find(c => c.id === id);
+                    if (item) {
+                        document.getElementById('chemicalName').value = item.name;
+                        document.getElementById('chemicalFormula').value = item.formula;
+                        document.getElementById('chemicalQuantity').value = item.quantity;
+                        document.getElementById('chemicalUnit').value = item.unit;
+                        document.getElementById('chemicalLocation').value = item.location;
+                    }
+                } else {
+                    document.getElementById('chemicalForm').reset();
+                }
+            }
+            if(modalId === 'addBorrowModal') {
+                populateBorrowableItems();
+                document.getElementById('borrowDate').valueAsDate = new Date();
+            }
+            if (modalId === 'consumptionHistoryModal') {
+                renderConsumptionHistoryTable();
+            }
+             if (modalId === 'importModal') {
+                updateImportInstructions();
+            }
+        };
+
+        window.closeModal = (modalId) => {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex', 'fade-in');
+        };
+        
+        function updateStats() {
+            document.getElementById('totalDevices').textContent = equipmentData.reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('workingDevices').textContent = equipmentData.filter(d => d.status === 'Hoạt động tốt').reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('maintenanceDevices').textContent = equipmentData.filter(d => d.status === 'Cần bảo trì').reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('brokenDevices').textContent = equipmentData.filter(d => d.status === 'Hỏng hóc').reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('borrowedDevices').textContent = borrowData.filter(b => b.status === 'Đang mượn').length;
+        }
+
+        // --- EQUIPMENT MANAGEMENT ---
+        function renderTable() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const subjectFilter = document.getElementById('subjectFilter').value;
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            const filteredData = equipmentData.filter(item => 
+                (item.name && item.name.toLowerCase().includes(searchTerm)) &&
+                (subjectFilter === '' || item.subject === subjectFilter) &&
+                (statusFilter === '' || item.status === statusFilter)
+            );
+
+            const tableBody = document.getElementById('equipmentTableBody');
+            tableBody.innerHTML = '';
+            if (filteredData.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-gray-500">Không tìm thấy thiết bị nào.</td></tr>`;
+                return;
+            }
+
+            filteredData.forEach(item => {
+                const statusColors = {
+                    'Hoạt động tốt': 'bg-green-100 text-green-800',
+                    'Cần bảo trì': 'bg-yellow-100 text-yellow-800',
+                    'Hỏng hóc': 'bg-red-100 text-red-800',
+                };
+                
+                let borrowStatusHtml = '';
+                if (item.status !== 'Hoạt động tốt') {
+                    borrowStatusHtml = '<span class="font-semibold text-red-600">Chưa sẵn sàng</span>';
+                } else {
+                    const borrowedInfo = borrowData.find(b => b.itemId === item.id && b.status === 'Đang mượn');
+                    if (borrowedInfo) {
+                        borrowStatusHtml = `<span class="font-semibold text-indigo-600">Đang mượn</span> (bởi ${borrowedInfo.borrowerName})`;
+                    } else {
+                        borrowStatusHtml = '<span class="text-green-600 font-medium">Sẵn sàng</span>';
+                    }
+                }
+
+                const isBorrowable = item.status === 'Hoạt động tốt' && !borrowData.some(b => b.itemId === item.id && b.status === 'Đang mượn');
+
+                const row = `
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="font-medium text-gray-900">${item.name}</div><div class="text-sm text-gray-500">${item.notes || ''}</div></td>
+                        <td class="px-6 py-4 whitespace-nowrap"><span class="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">${item.subject}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-800">${item.quantity}</td>
+                        <td class="px-6 py-4 whitespace-nowrap"><span class="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${statusColors[item.status] || 'bg-gray-100 text-gray-800'}">${item.status}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${item.location}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${borrowStatusHtml}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                            <button onclick="window.showModal('equipmentModal', false, '${item.id}')" class="text-indigo-600 hover:text-indigo-900 transition-colors">Sửa</button>
+                            <button onclick="deleteEquipment('${item.id}')" class="text-red-600 hover:text-red-900 transition-colors">Xóa</button>
+                            <button onclick="quickBorrow('${item.id}')" class="text-green-600 hover:text-green-900 transition-colors" ${isBorrowable ? '' : 'disabled style="opacity:0.5; cursor:not-allowed;"'}>Mượn</button>
+                        </td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+        
+        document.getElementById('equipmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const equipmentPayload = {
+                name: document.getElementById('deviceName').value,
+                subject: document.getElementById('deviceSubject').value,
+                quantity: parseInt(document.getElementById('deviceQuantity').value),
+                status: document.getElementById('deviceStatus').value,
+                location: document.getElementById('deviceLocation').value,
+                notes: document.getElementById('deviceNotes').value,
+            };
+
+            try {
+                if (currentEditId) {
+                    await updateDoc(doc(db, "equipment", currentEditId), equipmentPayload);
+                } else {
+                    await addDoc(collection(db, "equipment"), equipmentPayload);
+                }
+                window.closeModal('equipmentModal');
+            } catch (error) {
+                console.error("Error saving equipment: ", error);
+                window.showNotification("Lỗi: Không thể lưu thiết bị.");
+            }
+        });
+
+        window.deleteEquipment = async (id) => {
+            window.showConfirmation('Bạn có chắc chắn muốn xóa thiết bị này?', async () => {
+                try {
+                    await deleteDoc(doc(db, "equipment", id));
+                } catch (error) {
+                    console.error("Error deleting equipment: ", error);
+                    window.showNotification("Lỗi: Không thể xóa thiết bị.");
+                }
+            });
+        }
+        
+        window.quickBorrow = async (id) => {
+            const item = equipmentData.find(d => d.id === id);
+            const borrowerName = prompt(`Nhập tên người mượn thiết bị "${item.name}":`);
+            if (borrowerName) {
+                const newBorrow = {
+                    borrowerName,
+                    itemType: 'Thiết bị',
+                    itemId: item.id,
+                    itemName: item.name,
+                    borrowDate: new Date().toISOString().split('T')[0],
+                    returnDate: '',
+                    status: 'Đang mượn',
+                };
+                try {
+                    await addDoc(collection(db, "borrowing"), newBorrow);
+                    window.showNotification(`Đã ghi nhận ${borrowerName} mượn ${item.name}.`);
+                } catch (error) {
+                    console.error("Error creating borrow record: ", error);
+                    window.showNotification("Lỗi: Không thể tạo phiếu mượn.");
+                }
+            }
+        }
+
+        // --- CATEGORY MANAGEMENT ---
+        function renderCategories() {
+            const list = document.getElementById('categoryList');
+            const subjectFilter = document.getElementById('subjectFilter');
+            const deviceSubject = document.getElementById('deviceSubject');
+            list.innerHTML = '';
+            subjectFilter.innerHTML = '<option value="">Tất cả danh mục</option>';
+            deviceSubject.innerHTML = '<option value="">Chọn danh mục</option>';
+
+            categories.forEach(cat => {
+                const item = `<div class="flex justify-between items-center bg-gray-100 p-3 rounded-lg">
+                    <span class="font-medium text-gray-800">${cat}</span>
+                    <button onclick="deleteCategory('${cat}')" class="text-red-500 hover:text-red-700">&times;</button>
+                </div>`;
+                list.innerHTML += item;
+                subjectFilter.innerHTML += `<option value="${cat}">${cat}</option>`;
+                deviceSubject.innerHTML += `<option value="${cat}">${cat}</option>`;
+            });
+        }
+
+        document.getElementById('categoryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newCategory = document.getElementById('categoryName').value.trim();
+            if (newCategory && !categories.includes(newCategory)) {
+                try {
+                    const docRef = doc(db, "appData", "categories");
+                    await updateDoc(docRef, { list: arrayUnion(newCategory) });
+                    document.getElementById('categoryName').value = '';
+                } catch (error) {
+                    if (error.code === 'not-found') {
+                        const docRef = doc(db, "appData", "categories");
+                        await setDoc(docRef, { list: [newCategory] });
+                        document.getElementById('categoryName').value = '';
+                    } else {
+                        console.error("Error adding category: ", error);
+                        window.showNotification("Lỗi: Không thể thêm danh mục.");
+                    }
+                }
+            }
+        });
+        
+        window.deleteCategory = async (catName) => {
+            window.showConfirmation(`Bạn có chắc muốn xóa danh mục "${catName}"?`, async () => {
+                 try {
+                    const docRef = doc(db, "appData", "categories");
+                    await updateDoc(docRef, { list: arrayRemove(catName) });
+                } catch (error) {
+                    console.error("Error deleting category: ", error);
+                    window.showNotification("Lỗi: Không thể xóa danh mục.");
+                }
+            });
+        }
+        
+        // --- CHEMICALS MANAGEMENT ---
+        function renderChemicalTable() {
+            const searchTerm = document.getElementById('chemicalSearchInput').value.toLowerCase();
+            const filteredData = chemicalsData.filter(item => 
+                (item.name && item.name.toLowerCase().includes(searchTerm)) || 
+                (item.formula && item.formula.toLowerCase().includes(searchTerm))
+            );
+
+            const tableBody = document.getElementById('chemicalTableBody');
+            tableBody.innerHTML = '';
+            if (filteredData.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-gray-500">Không có hóa chất nào.</td></tr>`;
+                return;
+            }
+
+            filteredData.forEach(item => {
+                const row = `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">${item.name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.formula || ''}</td>
+                        <td class="px-6 py-4 whitespace-nowrap font-medium">${item.quantity}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${item.unit}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${item.location}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                            <button onclick="window.showConsumptionModal('${item.id}')" class="text-cyan-600 hover:text-cyan-900">Tiêu hao</button>
+                            <button onclick="window.showModal('addChemicalModal', false, '${item.id}')" class="text-indigo-600 hover:text-indigo-900">Sửa</button>
+                            <button onclick="deleteChemical('${item.id}')" class="text-red-600 hover:text-red-900">Xóa</button>
+                        </td>
+                    </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        document.getElementById('chemicalForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const chemicalPayload = {
+                name: document.getElementById('chemicalName').value,
+                formula: document.getElementById('chemicalFormula').value,
+                quantity: parseFloat(document.getElementById('chemicalQuantity').value),
+                unit: document.getElementById('chemicalUnit').value,
+                location: document.getElementById('chemicalLocation').value,
+            };
+
+            try {
+                if (currentChemicalEditId) {
+                    await updateDoc(doc(db, "chemicals", currentChemicalEditId), chemicalPayload);
+                } else {
+                    await addDoc(collection(db, "chemicals"), chemicalPayload);
+                }
+                window.closeModal('addChemicalModal');
+            } catch (error) {
+                console.error("Error saving chemical: ", error);
+                window.showNotification("Lỗi: Không thể lưu hóa chất.");
+            }
+        });
+
+        window.deleteChemical = async (id) => {
+            window.showConfirmation('Bạn có chắc chắn muốn xóa hóa chất này?', async () => {
+                try {
+                    await deleteDoc(doc(db, "chemicals", id));
+                } catch (error) {
+                    console.error("Error deleting chemical: ", error);
+                    window.showNotification("Lỗi: Không thể xóa hóa chất.");
+                }
+            });
+        }
+
+        // --- CHEMICAL CONSUMPTION ---
+        window.showConsumptionModal = (chemicalId) => {
+            const chemical = chemicalsData.find(c => c.id === chemicalId);
+            if (!chemical) {
+                window.showNotification("Không tìm thấy hóa chất.");
+                return;
+            }
+            document.getElementById('consumptionForm').reset();
+            document.getElementById('consumptionChemicalId').value = chemical.id;
+            document.getElementById('consumptionChemicalName').textContent = `${chemical.name} (Tồn kho: ${chemical.quantity} ${chemical.unit})`;
+            document.getElementById('consumptionDate').valueAsDate = new Date();
+            window.showModal('consumptionModal');
+        };
+
+        document.getElementById('consumptionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const chemicalId = document.getElementById('consumptionChemicalId').value;
+            const consumedQuantity = parseFloat(document.getElementById('consumptionQuantity').value);
+            
+            const chemical = chemicalsData.find(c => c.id === chemicalId);
+            if (!chemical) {
+                window.showNotification("Lỗi: Không tìm thấy hóa chất.");
+                return;
+            }
+
+            if (consumedQuantity > chemical.quantity) {
+                window.showNotification(`Số lượng tiêu hao (${consumedQuantity}) không thể lớn hơn số lượng tồn kho (${chemical.quantity}).`);
+                return;
+            }
+
+            const consumptionPayload = {
+                chemicalId: chemicalId,
+                chemicalName: chemical.name,
+                consumedQuantity: consumedQuantity,
+                unit: chemical.unit,
+                consumedDate: document.getElementById('consumptionDate').value,
+                user: document.getElementById('consumptionUser').value,
+                notes: document.getElementById('consumptionNotes').value,
+            };
+
+            try {
+                await addDoc(collection(db, "chemical_consumption"), consumptionPayload);
+                const chemicalDocRef = doc(db, "chemicals", chemicalId);
+                await updateDoc(chemicalDocRef, {
+                    quantity: increment(-consumedQuantity)
+                });
+                window.closeModal('consumptionModal');
+            } catch (error) {
+                console.error("Error logging consumption: ", error);
+                window.showNotification("Lỗi: Không thể ghi nhận tiêu hao.");
+            }
+        });
+
+        function renderConsumptionHistoryTable() {
+            const tableBody = document.getElementById('consumptionHistoryTableBody');
+            tableBody.innerHTML = '';
+            if (chemicalConsumptionData.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-gray-500">Chưa có lịch sử tiêu hao.</td></tr>`;
+                return;
+            }
+            const sortedData = [...chemicalConsumptionData].sort((a, b) => new Date(b.consumedDate) - new Date(a.consumedDate));
+
+            sortedData.forEach(item => {
+                const row = `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${item.consumedDate}</td>
+                        <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">${item.chemicalName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap font-medium text-red-600">-${item.consumedQuantity} ${item.unit}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.user || ''}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.notes || ''}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button onclick="deleteConsumptionLog('${item.id}', '${item.chemicalId}', ${item.consumedQuantity})" class="text-red-600 hover:text-red-900">Xóa</button>
+                        </td>
+                    </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        window.deleteConsumptionLog = async (logId, chemicalId, consumedQuantity) => {
+            window.showConfirmation('Bạn có chắc muốn xóa lịch sử này? Hành động này sẽ hoàn trả lại số lượng hóa chất đã tiêu hao.', async () => {
+                try {
+                    await deleteDoc(doc(db, "chemical_consumption", logId));
+                    const chemicalDocRef = doc(db, "chemicals", chemicalId);
+                    await updateDoc(chemicalDocRef, {
+                        quantity: increment(consumedQuantity)
+                    });
+                } catch (error) {
+                    console.error("Error deleting consumption log: ", error);
+                    window.showNotification("Lỗi: Không thể xóa lịch sử tiêu hao.");
+                }
+            });
+        }
+
+        // --- BORROW MANAGEMENT ---
+        function renderBorrowTable() {
+            const searchTerm = document.getElementById('borrowSearchInput').value.toLowerCase();
+            const typeFilter = document.getElementById('borrowTypeFilter').value;
+            const statusFilter = document.getElementById('borrowStatusFilter').value;
+
+            const filteredData = borrowData.filter(item => 
+                (item.borrowerName.toLowerCase().includes(searchTerm) || item.itemName.toLowerCase().includes(searchTerm)) &&
+                (typeFilter === '' || item.itemType === typeFilter) &&
+                (statusFilter === '' || item.status === statusFilter)
+            );
+
+            const tableBody = document.getElementById('borrowTableBody');
+            tableBody.innerHTML = '';
+             if (filteredData.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-gray-500">Chưa có lịch sử mượn trả.</td></tr>`;
+                return;
+            }
+
+            filteredData.forEach(item => {
+                const isReturned = item.status === 'Đã trả';
+                const row = `
+                    <tr class="${isReturned ? 'bg-gray-50' : 'bg-white'}">
+                        <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">${item.borrowerName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-gray-700">${item.itemName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.itemType}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.borrowDate}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.returnDate || 'Chưa trả'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${isReturned ? 'bg-gray-200 text-gray-800' : 'bg-green-100 text-green-800'}">${item.status}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                            ${!isReturned ? `<button onclick="markAsReturned('${item.id}')" class="text-blue-600 hover:text-blue-900">Đã Trả</button>` : ''}
+                            <button onclick="deleteBorrowRecord('${item.id}')" class="text-red-600 hover:text-red-900">Xóa</button>
+                        </td>
+                    </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+        
+        function populateBorrowableItems() {
+            const type = document.getElementById('borrowItemType').value;
+            const select = document.getElementById('borrowItemId');
+            select.innerHTML = '<option value="">Chọn vật dụng</option>';
+            
+            let items = [];
+            if (type === 'Thiết bị') {
+                items = equipmentData.filter(eq => {
+                    const isBorrowed = borrowData.some(b => b.itemId === eq.id && b.status === 'Đang mượn');
+                    return eq.status === 'Hoạt động tốt' && !isBorrowed;
+                });
+            } else {
+                items = chemicalsData.filter(c => c.quantity > 0);
+            }
+
+            items.forEach(item => {
+                select.innerHTML += `<option value="${item.id}">${item.name}</option>`;
+            });
+        }
+
+        document.getElementById('borrowItemType').addEventListener('change', populateBorrowableItems);
+
+        document.getElementById('borrowForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const type = document.getElementById('borrowItemType').value;
+            const itemId = document.getElementById('borrowItemId').value;
+            const item = (type === 'Thiết bị' ? equipmentData : chemicalsData).find(i => i.id === itemId);
+
+            const newBorrow = {
+                borrowerName: document.getElementById('borrowerName').value,
+                itemType: type,
+                itemId: itemId,
+                itemName: item.name,
+                borrowDate: document.getElementById('borrowDate').value,
+                returnDate: '',
+                status: 'Đang mượn',
+            };
+            
+            try {
+                await addDoc(collection(db, "borrowing"), newBorrow);
+                window.closeModal('addBorrowModal');
+            } catch (error) {
+                 console.error("Error creating borrow record: ", error);
+                 window.showNotification("Lỗi: Không thể tạo phiếu mượn.");
+            }
+        });
+
+        window.markAsReturned = async (id) => {
+            try {
+                const docRef = doc(db, "borrowing", id);
+                await updateDoc(docRef, {
+                    status: 'Đã trả',
+                    returnDate: new Date().toISOString().split('T')[0]
+                });
+            } catch (error) {
+                console.error("Error updating borrow record: ", error);
+                window.showNotification("Lỗi: Không thể cập nhật phiếu mượn.");
+            }
+        }
+
+        window.deleteBorrowRecord = async (id) => {
+            window.showConfirmation('Bạn có chắc chắn muốn xóa lịch sử mượn này?', async () => {
+                try {
+                    await deleteDoc(doc(db, "borrowing", id));
+                } catch (error) {
+                    console.error("Error deleting borrow record: ", error);
+                    window.showNotification("Lỗi: Không thể xóa lịch sử mượn.");
+                }
+            });
+        }
+        
+        // --- IMPORT/EXPORT (REVISED & ROBUST) ---
+        
+        // Helper to find a value in a row object, ignoring case and trimming whitespace
+        function getValueFromRow(row, keyName) {
+            const lowerKeyName = keyName.toLowerCase().trim();
+            for (const key in row) {
+                if (key.toLowerCase().trim() === lowerKeyName) {
+                    return row[key];
+                }
+            }
+            return undefined;
+        }
+
+        async function handleImport() {
+            const fileInput = document.getElementById('importFile');
+            const importType = document.querySelector('input[name="importType"]:checked').value;
+            if (fileInput.files.length === 0) {
+                window.showNotification('Vui lòng chọn một file.');
+                return;
+            }
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = async function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const json = XLSX.utils.sheet_to_json(worksheet);
+
+                console.log("Data read from Excel:", json); // Debugging line
+
+                loadingIndicator.style.display = 'flex';
+                let successCount = 0;
+                let errorCount = 0;
+
+                try {
+                    for (const row of json) {
+                        if (importType === 'equipment') {
+                            const name = getValueFromRow(row, 'Tên Thiết Bị');
+                            const subject = getValueFromRow(row, 'Danh Mục');
+                            const quantityRaw = getValueFromRow(row, 'Số Lượng');
+                            const status = getValueFromRow(row, 'Trạng Thái');
+                            const location = getValueFromRow(row, 'Vị Trí');
+                            
+                            if (!name || !subject || quantityRaw == null || !status || !location) {
+                                errorCount++;
+                                console.log("Skipping equipment row due to missing data:", row);
+                                continue;
+                            }
+                            const quantity = parseInt(quantityRaw);
+                            if (isNaN(quantity)) {
+                                errorCount++;
+                                console.log("Skipping equipment row due to invalid quantity:", row);
+                                continue;
+                            }
+                            const newEquipment = {
+                                name: String(name),
+                                subject: String(subject),
+                                quantity: quantity,
+                                status: String(status),
+                                location: String(location),
+                                notes: getValueFromRow(row, 'Ghi Chú') ? String(getValueFromRow(row, 'Ghi Chú')) : '',
+                            };
+                            await addDoc(collection(db, "equipment"), newEquipment);
+                            successCount++;
+                        } else { // Chemicals
+                            const name = getValueFromRow(row, 'Tên Hóa Chất');
+                            const quantityRaw = getValueFromRow(row, 'Số Lượng');
+                            const unit = getValueFromRow(row, 'Đơn Vị');
+                            const location = getValueFromRow(row, 'Vị Trí');
+
+                            if (!name || quantityRaw == null || !unit || !location) {
+                                errorCount++;
+                                console.log("Skipping chemical row due to missing data:", row);
+                                continue;
+                            }
+                            const quantity = parseFloat(quantityRaw);
+                            if (isNaN(quantity)) {
+                                errorCount++;
+                                console.log("Skipping chemical row due to invalid quantity:", row);
+                                continue;
+                            }
+                            const newChemical = {
+                                name: String(name),
+                                formula: getValueFromRow(row, 'Công Thức') ? String(getValueFromRow(row, 'Công Thức')) : '',
+                                quantity: quantity,
+                                unit: String(unit),
+                                location: String(location),
+                            };
+                            await addDoc(collection(db, "chemicals"), newChemical);
+                            successCount++;
+                        }
+                    }
+                    let summaryMessage = `Nhập dữ liệu hoàn tất.\n- Số dòng thành công: ${successCount}`;
+                    if (errorCount > 0) {
+                        summaryMessage += `\n- Số dòng bị bỏ qua (do thiếu dữ liệu hoặc sai định dạng): ${errorCount}`;
+                    }
+                    window.showNotification(summaryMessage);
+
+                } catch(error) {
+                    console.error("Import error:", error);
+                    window.showNotification('Lỗi nghiêm trọng khi nhập file. Vui lòng kiểm tra lại cấu trúc cột trong file Excel hoặc liên hệ quản trị viên.\n' + error.message);
+                } finally {
+                    loadingIndicator.style.display = 'none';
+                    window.closeModal('importModal');
+                    fileInput.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        window.handleImport = handleImport;
+        
+        function updateImportInstructions() {
+            const instructions = document.getElementById('importInstructions');
+            const importType = document.querySelector('input[name="importType"]:checked').value;
+             if (importType === 'equipment') {
+                instructions.textContent = 'File cần có các cột: Tên Thiết Bị, Danh Mục, Số Lượng, Trạng Thái, Vị Trí, Ghi Chú.';
+            } else {
+                instructions.textContent = 'File cần có các cột: Tên Hóa Chất, Công Thức, Số Lượng, Đơn Vị, Vị Trí.';
+            }
+        }
+        
+        window.downloadTemplate = () => {
+            const importType = document.querySelector('input[name="importType"]:checked').value;
+            let data, fileName;
+            if (importType === 'equipment') {
+                data = [{'Tên Thiết Bị': 'Ống nghiệm', 'Danh Mục': 'Hóa', 'Số Lượng': 100, 'Trạng Thái': 'Hoạt động tốt', 'Vị Trí': 'Tủ 1', 'Ghi Chú': 'Loại thủy tinh'}];
+                fileName = "mau-nhap-thiet-bi.xlsx";
+            } else {
+                data = [{'Tên Hóa Chất': 'Axit Sunfuric', 'Công Thức': 'H2SO4', 'Số Lượng': 1000, 'Đơn Vị': 'ml', 'Vị Trí': 'Tủ hóa chất 2'}];
+                fileName = "mau-nhap-hoa-chat.xlsx";
+            }
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+            XLSX.writeFile(wb, fileName);
+        }
+
+        window.exportData = () => {
+            const dataToExport = equipmentData.map(item => ({
+                'Tên Thiết Bị': item.name,
+                'Danh Mục': item.subject,
+                'Số Lượng': item.quantity,
+                'Trạng Thái': item.status,
+                'Vị Trí': item.location,
+                'Ghi Chú': item.notes,
+                'Tình Trạng Mượn': borrowData.find(b => b.itemId === item.id && b.status === 'Đang mượn') ? 'Đang mượn' : 'Sẵn sàng'
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(dataToExport);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Thiết Bị");
+            XLSX.writeFile(wb, "danh-sach-thiet-bi.xlsx");
+        }
+        
+        window.exportMaintenanceData = () => {
+            const maintenanceData = equipmentData
+                .filter(item => item.status === 'Hỏng hóc' || item.status === 'Cần bảo trì')
+                .map(item => ({
+                    'Tên Thiết Bị': item.name,
+                    'Danh Mục': item.subject,
+                    'Số Lượng': item.quantity,
+                    'Trạng Thái': item.status,
+                    'Vị Trí': item.location,
+                    'Ghi Chú': item.notes,
+                }));
+
+            if (maintenanceData.length === 0) {
+                window.showNotification('Không có thiết bị nào đang hỏng hoặc cần bảo trì.');
+                return;
+            }
+
+            const ws = XLSX.utils.json_to_sheet(maintenanceData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "ThietBiHongHocBaoTri");
+            XLSX.writeFile(wb, "danh-sach-thiet-bi-hong-hoc-bao-tri.xlsx");
+        }
+
+        window.exportChemicalsAndConsumption = () => {
+            const chemicalsToExport = chemicalsData.map(item => ({
+                'Tên Hóa Chất': item.name,
+                'Công Thức': item.formula,
+                'Số Lượng Tồn': item.quantity,
+                'Đơn Vị': item.unit,
+                'Vị Trí': item.location,
+            }));
+            const wsChemicals = XLSX.utils.json_to_sheet(chemicalsToExport);
+
+            const consumptionToExport = chemicalConsumptionData
+                .sort((a, b) => new Date(b.consumedDate) - new Date(a.consumedDate))
+                .map(item => ({
+                'Ngày Sử Dụng': item.consumedDate,
+                'Tên Hóa Chất': item.chemicalName,
+                'Số Lượng Tiêu Hao': item.consumedQuantity,
+                'Đơn Vị': item.unit,
+                'Người Sử Dụng': item.user,
+                'Ghi Chú': item.notes,
+            }));
+            const wsConsumption = XLSX.utils.json_to_sheet(consumptionToExport);
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, wsChemicals, "Danh Sách Hóa Chất");
+            XLSX.utils.book_append_sheet(wb, wsConsumption, "Lịch Sử Tiêu Hao");
+            XLSX.writeFile(wb, "bao-cao-hoa-chat-va-tieu-hao.xlsx");
+        }
+        
+        // --- EVENT LISTENERS ---
+        document.getElementById('searchInput').addEventListener('input', renderTable);
+        document.getElementById('subjectFilter').addEventListener('change', renderTable);
+        document.getElementById('statusFilter').addEventListener('change', renderTable);
+        document.getElementById('chemicalSearchInput').addEventListener('input', renderChemicalTable);
+        document.getElementById('borrowSearchInput').addEventListener('input', renderBorrowTable);
+        document.getElementById('borrowStatusFilter').addEventListener('change', renderBorrowTable);
+        document.getElementById('borrowTypeFilter').addEventListener('change', renderBorrowTable);
+        document.querySelectorAll('input[name="importType"]').forEach(radio => {
+            radio.addEventListener('change', updateImportInstructions);
+        });
+
+    </script>
+</body>
+</html>
